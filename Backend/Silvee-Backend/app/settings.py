@@ -9,9 +9,15 @@ class Settings(BaseSettings):
     postgres_user: str
     postgres_password: str
     postgres_db: str
-    cloudinary_api_secret: str
-    cloudinary_api_key: str
-    cloudinary_cloud_name: str
+    # Cloudinary is no longer used for new uploads (media moved to AWS S3 + CloudFront);
+    # kept optional so old env values don't break start-up.
+    cloudinary_api_secret: str = ""
+    cloudinary_api_key: str = ""
+    cloudinary_cloud_name: str = ""
+    # Media storage (app/shared/storage.py)
+    media_bucket: str = "littleloot-media"
+    media_region: str = "ap-south-1"
+    media_base_url: str = "https://media.littlelootgifts.com"
     secret_key: str
     algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     # Matches the website session (NextAuth maxAge 30 days). Was 24h, which left users

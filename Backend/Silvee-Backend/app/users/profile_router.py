@@ -170,26 +170,13 @@ async def upload_avatar(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    if not _CLOUDINARY_AVAILABLE:
-        raise HTTPException(
-            status_code=501,
-            detail="Cloudinary not installed. Run: pip install cloudinary"
-        )
-
     try:
-        result = cloudinary.uploader.upload(
-            contents,
-            folder="littleloot/avatars",
-            public_id=f"user_{user.id}_avatar",
-            overwrite=True,
-            transformation=[
-                {"width": 400, "height": 400, "crop": "fill", "gravity": "face"},
-                {"quality": "auto", "fetch_format": "auto"},
-            ],
-        )
-        url: str = result.get("secure_url", "")
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Cloudinary upload failed: {str(e)}")
+        from app.shared import storage
+        result = storage.put_bytes(contents, "avatars", upload_file.filename or "",
+                                   upload_file.content_type, name=f"user-{user.id}")
+        url: str = result["url"]
+    except Exception:
+        raise HTTPException(status_code=502, detail="Upload failed. Please try again.")
 
     try:
         if hasattr(user, "profile_picture"):

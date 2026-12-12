@@ -16,8 +16,10 @@ ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
-async def upload_images(file_paths):
+async def upload_images(file_paths, product_name: str = ""):
+    from app.shared import storage
     uploaded_images = []
+    pslug = storage.slugify(product_name) or "unsorted"
     for file_path in file_paths:
         try:
             file_content = await file_path.read()
@@ -35,20 +37,17 @@ async def upload_images(file_paths):
                 uploaded_images.append({"url": "", "public_id": "rejected_size"})
                 continue
 
-            response = cloudinary.uploader.upload(
-                file_content,
-                folder="littleloot/products",
-                resource_type="image",
-                allowed_formats=["jpg", "jpeg", "png", "webp", "gif"],
+            if not ct.startswith("image/"):
+                uploaded_images.append({"url": "", "public_id": "rejected_type"})
+                continue
+            response = storage.put_bytes(
+                file_content, f"products/{pslug}", getattr(file_path, "filename", "") or "",
+                ct, name=pslug,
             )
-            uploaded_images.append({
-                "url":       response["secure_url"],
-                "public_id": response["public_id"],
-            })
-            logger.info("Image uploaded: %s", response["public_id"])
+            uploaded_images.append(response)
         except Exception:
             logger.error("Image upload failed", exc_info=True)
-            # SECURITY: do not include exception text (internal Cloudinary errors)
+            # SECURITY: do not include exception text (internal storage errors)
             # in the uploaded_images list — it would be returned to the client.
             uploaded_images.append({"url": "", "public_id": "upload_failed"})
     return uploaded_images

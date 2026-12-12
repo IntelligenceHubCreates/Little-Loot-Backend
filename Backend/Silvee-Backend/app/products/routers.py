@@ -877,7 +877,7 @@ async def add_new_product(
     productDetails   = [str(v) for v in form_data.getlist('productDetails')   if v and str(v).strip()]
     productImageUrls = [str(v) for v in form_data.getlist('productImageUrls') if v and str(v).strip()]
 
-    images = await upload_images(productImages) if productImages else []
+    images = await upload_images(productImages, productName) if productImages else []
     if productImageUrls:
         images += [{"url": u, "public_id": "direct_url"} for u in productImageUrls if u]
 
@@ -929,12 +929,15 @@ async def upload_product_image(
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if ext not in {"png", "jpg", "jpeg", "webp"}:
         raise HTTPException(status_code=400, detail="File type not allowed")
-    result = cloudinary.uploader.upload(await file.read(), folder="littleloot/products", resource_type="image")
     product = session.query(Product).filter(Product.id == id).first()
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
+    from app.shared import storage
+    pslug = storage.slugify(product.name) or "unsorted"
+    result = storage.put_bytes(await file.read(), f"products/{pslug}", filename,
+                               file.content_type or "", name=pslug)
     images = list(product.product_image or [])
-    images.insert(0, {"url": result["secure_url"], "public_id": result["public_id"]})
+    images.insert(0, result)
     product.product_image = images
     session.commit()
     session.refresh(product)
@@ -980,29 +983,18 @@ async def upload_product_video(
         raise HTTPException(status_code=400, detail=f"Video is {mb} MB — exceeds 200 MB limit")
  
     try:
-        import io
-        if len(contents) > 10 * 1024 * 1024:
-            result = cloudinary.uploader.upload_large(
-                io.BytesIO(contents),
-                folder="littleloot/products/videos",
-                resource_type="video",
-                chunk_size=6 * 1024 * 1024,
-            )
-        else:
-            result = cloudinary.uploader.upload(
-                contents,
-                folder="littleloot/products/videos",
-                resource_type="video",
-            )
+        from app.shared import storage
+        result = storage.put_bytes(contents, "products/videos", filename,
+                                   getattr(f, "content_type", "") or "")
     except Exception:
-        logger.error("Cloudinary video upload failed", exc_info=True)
+        logger.error("Video upload failed", exc_info=True)
         raise HTTPException(status_code=500, detail="Video upload failed. Please try again.")
  
     return {
-        "url":       result["secure_url"],
+        "url":       result["url"],
         "public_id": result["public_id"],
-        "duration":  result.get("duration"),
-        "format":    result.get("format"),
+        "duration":  None,
+        "format":    ext,
     }
  
 @product_router.put("/{id}", response_model=ProductBase)
@@ -1046,7 +1038,7 @@ async def update_product(
     productImageUrls = [str(v) for v in form_data.getlist('productImageUrls') if v and str(v).strip()]
 
     existing_images = json.loads(oldProductImages) if oldProductImages else []
-    new_uploads = await upload_images(productImages or [])
+    new_uploads = await upload_images(productImages or [], productName)
     if productImageUrls:
         new_uploads += [{"url": u, "public_id": "direct_url"} for u in productImageUrls if u]
 
@@ -1166,23 +1158,14 @@ async def upload_color_images(
                 detail=f"'{filename}' is empty"
             )
 
-        # Upload to Cloudinary
         try:
-            result = cloudinary.uploader.upload(
-                contents,
-                folder="littleloot/products/colors",
-                resource_type="image",
-            )
-        except Exception as exc:
-            raise HTTPException(
-                status_code=500,
-                detail=f"Cloudinary upload failed for '{filename}': {exc}"
-            )
+            from app.shared import storage
+            result = storage.put_bytes(contents, "products/unsorted", filename, file.content_type or "")
+        except Exception:
+            logger.error("Colour image upload failed", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Upload failed for '{filename}'. Please try again.")
 
-        uploaded.append({
-            "url":       result["secure_url"],
-            "public_id": result["public_id"],
-        })
+        uploaded.append(result)
 
     return {
         "images": uploaded,

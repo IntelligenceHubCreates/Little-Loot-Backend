@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.limiter import limiter
+from app.media.routers import media_router
 from app.users.routers import router as user_router
 from app.products.routers import router as product_router, category_router
 from app.orders.routers import router as order_router
@@ -163,6 +164,7 @@ server.include_router(whatsapp_order_router)
 server.include_router(admin_payment_router)
 server.include_router(reels_router)
 server.include_router(admin_reels_router)
+server.include_router(media_router)
 
 
 @server.get("/")

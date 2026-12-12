@@ -123,25 +123,18 @@ async def upload_return_proof(
     if len(contents) > 15 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File exceeds 15 MB")
 
-    import cloudinary
-    import cloudinary.uploader
-    from app.settings import settings as env
-
-    cloudinary.config(
-        cloud_name=env.cloudinary_cloud_name,
-        api_key=env.cloudinary_api_key,
-        api_secret=env.cloudinary_api_secret,
-    )
+    from app.shared import storage
+    ctype = (file.content_type or "").lower()
+    if not (ctype.startswith("image/") or ctype.startswith("video/")):
+        raise HTTPException(status_code=400, detail="Please upload a photo or a video")
     try:
-        result = cloudinary.uploader.upload(
-            contents, folder="littleloot/returns", resource_type="auto",
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Cloudinary upload failed: {exc}")
+        result = storage.put_bytes(contents, f"returns/{return_id}", file.filename or "", ctype, name="proof")
+    except Exception:
+        raise HTTPException(status_code=502, detail="Upload failed. Please try again.")
 
-    url       = result.get("secure_url", "")
-    public_id = result.get("public_id")
-    file_type = result.get("resource_type", "image")  # "image" | "video"
+    url       = result["url"]
+    public_id = result["public_id"]
+    file_type = "video" if ctype.startswith("video/") else "image"
 
     return services.add_proof_url(
         session, return_id=return_id, user_id=uid,

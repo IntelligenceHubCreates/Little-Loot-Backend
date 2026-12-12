@@ -204,7 +204,8 @@ async def upload_blog_image(
     if len(contents) > 10 * 1024 * 1024:
         raise HTTPException(400, "Image exceeds 10 MB")
     try:
-        result = cloudinary.uploader.upload(contents, folder="littleloot/blog", resource_type="image")
-    except Exception as exc:
-        raise HTTPException(500, f"Cloudinary upload failed: {exc}")
-    return {"url": result["secure_url"], "public_id": result["public_id"]}
+        from app.shared import storage
+        result = storage.put_bytes(contents, "blog", filename, file.content_type or "")
+    except Exception:
+        raise HTTPException(500, "Upload failed. Please try again.")
+    return result

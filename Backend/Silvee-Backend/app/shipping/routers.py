@@ -148,22 +148,12 @@ async def _upload_label_file(file: UploadFile) -> dict:
     if len(contents) > 15 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Label exceeds 15 MB")
 
-    import cloudinary
-    import cloudinary.uploader
-    from app.settings import settings as env
-
-    cloudinary.config(
-        cloud_name=env.cloudinary_cloud_name,
-        api_key=env.cloudinary_api_key,
-        api_secret=env.cloudinary_api_secret,
-    )
+    from app.shared import storage
     try:
-        result = cloudinary.uploader.upload(
-            contents, folder="littleloot/labels", resource_type="auto",
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Label upload failed: {exc}")
-    return {"url": result.get("secure_url", ""), "public_id": result.get("public_id")}
+        return storage.put_bytes(contents, "shipping-labels", file.filename or "",
+                                 file.content_type or "", name="label")
+    except Exception:
+        raise HTTPException(status_code=502, detail="Label upload failed. Please try again.")
 
 @admin_shipping_router.put("/{shipment_id}/label-upload")
 async def attach_label_upload(shipment_id: str, file: UploadFile = File(...),

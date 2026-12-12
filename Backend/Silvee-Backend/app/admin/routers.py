@@ -1050,7 +1050,7 @@ async def integrations_status(
 
     return {
         "razorpay":   _has("razorpay_key_id", "razorpay_key_secret"),
-        "cloudinary": _has("cloudinary_cloud_name", "cloudinary_api_key", "cloudinary_api_secret"),
+        "cloudinary": _has("media_bucket", "media_base_url"),  # media storage (now AWS S3)
     }
 
 
@@ -1062,34 +1062,24 @@ async def upload_store_logo(
 ):
     """Upload a store logo to Cloudinary; stores the URL under 'store_logo'."""
     _require_admin(user)
-    import cloudinary
-    import cloudinary.uploader
-    from app.settings import settings as env
-
-    cloudinary.config(
-        cloud_name=env.cloudinary_cloud_name,
-        api_key=env.cloudinary_api_key,
-        api_secret=env.cloudinary_api_secret,
-    )
+    from app.shared import storage
     contents = await file.read()
     if not contents:
         raise HTTPException(status_code=400, detail="Empty file")
+    if not (file.content_type or "").startswith("image/"):
+        raise HTTPException(status_code=400, detail="Logo must be an image")
     if len(contents) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Logo exceeds 5 MB")
     import logging as _logging
     _log = _logging.getLogger(__name__)
     try:
-        result = cloudinary.uploader.upload(
-            contents,
-            folder="littleloot/store",
-            resource_type="image",
-            allowed_formats=["jpg", "jpeg", "png", "webp", "gif"],
-        )
+        result = storage.put_bytes(contents, "store", file.filename or "", file.content_type or "",
+                                   name="store-logo")
     except Exception:
-        _log.error("Logo upload to Cloudinary failed", exc_info=True)
+        _log.error("Logo upload failed", exc_info=True)
         raise HTTPException(status_code=500, detail="Upload failed. Please try again.")
 
-    url = result["secure_url"]
+    url = result["url"]
     row = session.query(StoreSetting).filter(StoreSetting.key == "store_logo").first()
     if row:
         row.value = url
