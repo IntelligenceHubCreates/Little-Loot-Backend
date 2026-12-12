@@ -2,8 +2,6 @@ import time
 import uuid
 from typing import Optional
 
-import cloudinary
-import cloudinary.utils
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -13,11 +11,7 @@ from app.users.utils import JWTBearer
 from app.feedback.models import CustomerFeedback
 from app.settings import settings
 
-cloudinary.config(
-    cloud_name=settings.cloudinary_cloud_name,
-    api_key=settings.cloudinary_api_key,
-    api_secret=settings.cloudinary_api_secret,
-)
+# Photos/videos for stories are uploaded straight to S3 via /api/media/*-upload-url.
 
 public_feedback_router = APIRouter(prefix="/api/feedback",      tags=["Feedback"])
 admin_feedback_router  = APIRouter(prefix="/api/admin/feedback", tags=["Admin - Feedback"])
@@ -56,27 +50,6 @@ def list_active_feedback(db: Session = Depends(get_db)):
     return [_serialize(i) for i in items]
 
 
-# Public: Cloudinary signed-upload for user-submitted stories (no auth)
-# Backend never makes outbound calls — just signs the params with the secret.
-
-@public_feedback_router.get("/user-upload-signature")
-def get_user_upload_signature(resource_type: str = "image"):
-    if resource_type not in ("image", "video"):
-        raise HTTPException(status_code=422, detail="resource_type must be 'image' or 'video'")
-    timestamp = int(time.time())
-    folder = "littleloot/feedback/user"
-    params_to_sign = {"folder": folder, "timestamp": timestamp}
-    signature = cloudinary.utils.api_sign_request(params_to_sign, settings.cloudinary_api_secret)
-    return {
-        "timestamp":     timestamp,
-        "signature":     signature,
-        "api_key":       settings.cloudinary_api_key,
-        "cloud_name":    settings.cloudinary_cloud_name,
-        "folder":        folder,
-        "resource_type": resource_type,
-    }
-
-
 class UserFeedbackSubmit(BaseModel):
     customer_name: str
     image_url:     Optional[str] = None
@@ -103,32 +76,6 @@ def submit_user_feedback(body: UserFeedbackSubmit, db: Session = Depends(get_db)
     db.add(item)
     db.commit()
     return {"message": "Story submitted for review"}
-
-
-# ── Admin: Cloudinary signed-upload params (browser uploads directly) ─────────
-# The VPC has no NAT so the backend cannot call Cloudinary directly.
-# Instead we generate a signed request the browser uses to upload to Cloudinary.
-
-@admin_feedback_router.get("/upload-signature")
-def get_upload_signature(
-    resource_type: str = "image",
-    user: dict = Depends(JWTBearer()),
-):
-    _admin(user)
-    if resource_type not in ("image", "video"):
-        raise HTTPException(status_code=422, detail="resource_type must be 'image' or 'video'")
-    timestamp = int(time.time())
-    folder = "littleloot/feedback"
-    params_to_sign = {"folder": folder, "timestamp": timestamp}
-    signature = cloudinary.utils.api_sign_request(params_to_sign, settings.cloudinary_api_secret)
-    return {
-        "timestamp":     timestamp,
-        "signature":     signature,
-        "api_key":       settings.cloudinary_api_key,
-        "cloud_name":    settings.cloudinary_cloud_name,
-        "folder":        folder,
-        "resource_type": resource_type,
-    }
 
 
 # ── Admin CRUD ─────────────────────────────────────────────────────────────────
