@@ -65,6 +65,7 @@ class Product(Base):
     id                    = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name                  = Column(String(255), nullable=False)
     sku                   = Column(String(20), nullable=True, unique=True)   # LL-STA-0042 (app/products/sku.py)
+    pos_name              = Column(String(255), nullable=True, unique=True)  # item name in the Vyapar stock report (stock import)
     category_id           = Column(UUID(as_uuid=True), ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True)
     category              = Column(String(120))          # legacy plain-text
     # FIX: new columns - denormalised for fast display + filtering

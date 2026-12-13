@@ -53,3 +53,7 @@ Thumbs.db
 
 # ── Docker ────────────────────────────────────────────────────────────────────
 *.tar
+
+# ── Stock import data (prices, stock levels) — this repo is public ───────────
+data/stock_import/
+docs/redesign/handoff/assets/data/stock_import/
