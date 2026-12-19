@@ -94,6 +94,16 @@ server.add_middleware(
     max_age=600,
 )
 
+# ── Sale prices: admin screens ask for the real stored prices ───────────────
+@server.middleware("http")
+async def raw_prices_flag(request: Request, call_next):
+    from app.shared.sale import RAW_PRICES
+    token = RAW_PRICES.set(request.query_params.get("raw_prices") == "1")
+    try:
+        return await call_next(request)
+    finally:
+        RAW_PRICES.reset(token)
+
 # ── Security headers middleware ───────────────────────────────────────────────
 @server.middleware("http")
 async def add_security_headers(request: Request, call_next):

@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime
 from typing import Any, List, Optional
 
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, model_validator, validator
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSON, UUID, ARRAY
 from sqlalchemy.orm import Session, relationship
@@ -183,6 +183,16 @@ class ProductBase(BaseModel):
     @validator("pairs_with", pre=True, each_item=True)
     def pairs_uuid_to_str(cls, v):
         return str(v) if v else None
+
+    # End of Year Sale etc.: show the sale price to the shop (not to admin screens)
+    sale_percent:         int          = 0
+    sale_name:            Optional[str] = None
+
+    @model_validator(mode="after")
+    def _apply_sale(self):
+        from app.shared import sale
+        sale.apply_to_payload(self)
+        return self
 
 
 class ProductListResponse(BaseModel):

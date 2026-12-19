@@ -57,10 +57,8 @@ def _product_cards(session: Session, ids) -> dict:
         if pi:
             f = pi[0]
             img = f.get("url") if isinstance(f, dict) else (f if isinstance(f, str) else None)
-        orig = float(p.original_price or 0)
-        amt = float(p.amount_discount or 0)
-        pct = float(p.percentage_discount or 0)
-        price = orig - amt if amt > 0 else (round(orig - orig * pct / 100) if pct > 0 else orig)
+        from app.shared.sale import unit_price
+        price = unit_price(p)
         out[p.id] = {"id": str(p.id), "name": p.name, "sku": getattr(p, "sku", None), "image": img, "price": max(0.0, price)}
     return out
 

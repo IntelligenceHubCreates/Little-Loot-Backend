@@ -59,6 +59,8 @@ Database:
        python scripts/stock_import/import_products.py --commit --limit 20   # pilot
        python scripts/stock_import/import_products.py --commit              # the rest
 
+   Each real run writes its own `import_report_<date-time>.csv` and `images_todo_<date-time>.csv`.
+
    Outputs `import_report.csv` and `images_todo.csv` (new products to photograph, with
    their codes: Admin → Products → search the code).
 

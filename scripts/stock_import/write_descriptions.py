@@ -208,7 +208,10 @@ BANNED = re.compile(r"non-toxic|bpa|safe|certif|best|100%|guarantee|durable|prem
 
 
 def main():
+    global PATH
     overwrite = "--overwrite" in sys.argv
+    if "--csv" in sys.argv:
+        PATH = __import__("pathlib").Path(sys.argv[sys.argv.index("--csv") + 1])
     with open(PATH, encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
         cols, rows = reader.fieldnames, list(reader)

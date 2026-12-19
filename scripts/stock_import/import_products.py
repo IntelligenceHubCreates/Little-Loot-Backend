@@ -231,7 +231,7 @@ def main():
         s.close()
 
     DATA.mkdir(parents=True, exist_ok=True)
-    stamp = "" if commit else "_dryrun"
+    stamp = f"_{datetime.now():%Y%m%d-%H%M%S}" if commit else "_dryrun"   # each real run keeps its own files
     with open(DATA / f"import_report{stamp}.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=list(report[0].keys()) if report else ["action"])
         w.writeheader(); w.writerows(report)
@@ -242,7 +242,7 @@ def main():
     print("result:", dict(counts), "(nothing saved — dry run)" if not commit else "(saved)")
     for r in [r for r in report if r["action"] == "error"][:15]:
         print(f"  error  #{r['pdf_serial']} {r['pdf_name']}: {r['message']}")
-    print(f"report: {DATA / f'import_report{stamp}.csv'}" + (f"\nimages to-do: {DATA / f'images_todo{stamp}.csv'}" if todo else ""))
+    print(f"report: {DATA / f'import_report{stamp}.csv'}" + (f"\nimages to-do for this run: {DATA / f'images_todo{stamp}.csv'}" if todo else ""))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, model_validator, validator
 from typing import Any, List, Optional
 from datetime import datetime
 
@@ -84,6 +84,16 @@ class ProductResponse(BaseModel):
     @validator("id", "category_id", pre=True)
     def uuid_to_str(cls, v):
         return str(v) if v else None
+
+    # Sale price for the shop (see app/shared/sale.py)
+    sale_percent:         int          = 0
+    sale_name:            Optional[str] = None
+
+    @model_validator(mode="after")
+    def _apply_sale(self):
+        from app.shared import sale
+        sale.apply_to_payload(self)
+        return self
 
 
 class ProductListResponse(BaseModel):

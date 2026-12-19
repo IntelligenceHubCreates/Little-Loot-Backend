@@ -457,15 +457,9 @@ async def create_new_order(
             # Discounted unit price — mirrors the cart exactly:
             # amount discount wins, else percentage; round-half-up like JS Math.round;
             # never below 0.  (Previously this used original_price = full MRP.)
-            orig = float(product.original_price or 0)
-            amt  = float(getattr(product, "amount_discount", 0) or 0)
-            pct  = float(getattr(product, "percentage_discount", 0) or 0)
-            if amt > 0:
-                unit = orig - amt
-            elif pct > 0:
-                unit = float(math.floor(orig - orig * pct / 100 + 0.5))
-            else:
-                unit = orig
+            # normal selling price, minus any running site-wide sale (app/shared/sale.py)
+            from app.shared.sale import unit_price
+            unit = unit_price(product)
             if unit < 0:
                 unit = 0.0
             custom = validate_customization(product, item.customization)
